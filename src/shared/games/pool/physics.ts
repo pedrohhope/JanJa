@@ -46,10 +46,11 @@ export interface Pocket {
 /**
  * Medidas de mesa de verdade. A unidade é a polegada: mesa de 9 pés (100 x 50) e bola de 2 1/4"
  * (`R`). Pela regra da WPA a boca da caçapa do canto mede de 4,5" a 4,625" (2 bolas) e a do meio
- * de 5" a 5,125" (2,2 bolas), medidas de ponta a ponta das tabelas.
+ * de 5" a 5,125" (2,2 bolas), medidas de ponta a ponta das tabelas. Aqui ficam meia polegada mais
+ * justas, como numa mesa apertada: canto com 1,8 bola e meio com 2 bolas.
  */
-export const CORNER_MOUTH = 4.5
-export const SIDE_MOUTH = 5
+export const CORNER_MOUTH = 4
+export const SIDE_MOUTH = 4.5
 /** no canto, as pontas ficam nas duas tabelas, a esta distância do canto */
 const CORNER_JAW = CORNER_MOUTH / Math.sqrt(2)
 const SIDE_HALF = SIDE_MOUTH / 2

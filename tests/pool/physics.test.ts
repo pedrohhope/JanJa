@@ -36,10 +36,9 @@ describe('física da sinuca', () => {
     expect(go(-0.4)).toBeLessThan(25)
   })
 
-  it('caçapas na proporção de verdade: boca do canto ~2 bolas, do meio ~2,2 bolas', () => {
-    expect(CORNER_MOUTH / (2 * R)).toBeCloseTo(2, 1)
-    expect(SIDE_MOUTH / (2 * R)).toBeGreaterThan(2.1)
-    expect(SIDE_MOUTH / (2 * R)).toBeLessThan(2.35)
+  it('caçapas justas: boca do canto ~1,8 bola, do meio ~2 bolas', () => {
+    expect(CORNER_MOUTH / (2 * R)).toBeCloseTo(1.8, 1)
+    expect(SIDE_MOUTH / (2 * R)).toBeCloseTo(2, 1)
   })
 
   it('bola reta no meio da caçapa do meio cai; na ponta da boca bate e volta', () => {
