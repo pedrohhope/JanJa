@@ -84,6 +84,20 @@ describe('servidor + damas', () => {
     expect(white.view()?.result).toEqual({ winner: 'w', reason: 'desistiu' })
   })
 
+  it('quem abre o jogo já fica sentado e pode levantar', async () => {
+    const r = new Room()
+    const host = await r.join('Pedro', HOST_KEY)
+    const bia = await r.join('Bia')
+    await host.say({ type: 'game-open', gameId: 'checkers', options: { minutes: 5 } })
+    const lobbyOf = (c: C) => c.inbox.filter((m) => m.type === 'game-lobby').at(-1)
+    expect(lobbyOf(host)).toMatchObject({ lobby: { seats: [{ seat: 0, name: 'Pedro', you: true }] } })
+    expect(lobbyOf(bia)).toMatchObject({ lobby: { seats: [{ seat: 0, name: 'Pedro', you: false }] } })
+    await bia.say({ type: 'game-sit' })
+    await host.say({ type: 'game-start' })
+    expect(errors(host)).toHaveLength(0)
+    expect(host.view()?.you?.color).toBeDefined()
+  })
+
   it('o alarme derruba quem estoura o tempo', async () => {
     const r = new Room()
     const host = await r.join('Pedro', HOST_KEY)

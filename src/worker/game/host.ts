@@ -272,13 +272,14 @@ export class GameHost {
     if (!game) return this.err(conn, 'sem-jogo', 'Jogo desconhecido.')
     const options = game.parseOptions(rawOptions)
     if (isGameError(options)) return this.err(conn, 'opcoes-invalidas', options.message)
+    // quem abre já fica com a primeira cadeira (pode levantar ou trocar antes de começar)
     this.s = {
       v: 1,
       gameId,
       options,
       openedBy: conn.data().name ?? 'Alguém',
       openedByClientId: me,
-      seats: [],
+      seats: [{ seat: 0, clientId: me, playerId: this.deps.newId(), name: conn.data().name ?? 'Jogador' }],
       started: false,
       state: null,
       seq: 0
