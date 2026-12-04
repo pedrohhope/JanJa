@@ -32,7 +32,7 @@ import type { EventBatch, MusicTrack, PoolShot, Rect, SceneLayout, SfxName } fro
 import { GameAudioDriver } from '../game/GameAudioDriver'
 import { sameRects, shortcutAction, shouldInvite } from '../game/helpers'
 import { createSfxBus } from '../game/shooter/sfxBus'
-import { loadCheckersScene, loadChessScene, loadGolfScene, loadMysteryScene, loadNavalScene, loadPoolScene, loadScene, loadStopScene, loadTrucoScene, loadTycoonScene, loadVelhaScene, loadPifeScene } from '../game/loaders'
+import { loadBruxoScene, loadCheckersScene, loadChessScene, loadGolfScene, loadMysteryScene, loadNavalScene, loadPoolScene, loadScene, loadStopScene, loadTrucoScene, loadTycoonScene, loadVelhaScene, loadPifeScene } from '../game/loaders'
 import { Avatar, toneOf } from './Avatar'
 import { GameInvite } from './GameInvite'
 import { GamesPanel } from './GamesPanel'
@@ -60,6 +60,8 @@ const GolfHudLazy = lazyChunk(() => import('./GolfHud').then((m) => ({ default: 
 // o tabuleiro do xadrez também
 const ChessSceneLazy = lazyChunk(loadChessScene)
 const ChessHudLazy = lazyChunk(() => import('./ChessHud').then((m) => ({ default: m.ChessHud })))
+// o Xadrez de bruxo usa o HUD do xadrez
+const BruxoSceneLazy = lazyChunk(loadBruxoScene)
 // e o das damas
 const CheckersSceneLazy = lazyChunk(loadCheckersScene)
 const CheckersHudLazy = lazyChunk(() => import('./CheckersHud').then((m) => ({ default: m.CheckersHud })))
@@ -414,6 +416,7 @@ export function Room({ roomId, name, hostKey, onLeave, onOpenRoom }: Props) {
   const view = gameId === 'poker' && game.view ? (game.view as PokerView) : null
   const golfView = gameId === 'golf' && game.view ? (game.view as GolfView) : null
   const chessView = gameId === 'chess' && game.view ? (game.view as ChessView) : null
+  const bruxoView = gameId === 'bruxo' && game.view ? (game.view as ChessView) : null
   const checkersView = gameId === 'checkers' && game.view ? (game.view as CheckersView) : null
   const velhaView = gameId === 'velha' && game.view ? (game.view as VelhaView) : null
   const pifeView = gameId === 'pife' && game.view ? (game.view as PifeView) : null
@@ -442,8 +445,8 @@ export function Room({ roomId, name, hostKey, onLeave, onOpenRoom }: Props) {
   const raceBus = useMemo(() => createSfxBus(), [])
   const [raceTrack, setRaceTrack] = useState<MusicTrack | null>(null)
   const [shooterTrack, setShooterTrack] = useState<MusicTrack | null>(null)
-  /** jogo de tabuleiro para dois (xadrez, damas ou Velha ao quadrado) */
-  const duelView = chessView ?? checkersView ?? velhaView
+  /** jogo de tabuleiro para dois (xadrez, Xadrez de bruxo, damas ou Velha ao quadrado) */
+  const duelView = chessView ?? bruxoView ?? checkersView ?? velhaView
   const [sceneSfx, setSceneSfx] = useState<{ name: SfxName; n: number } | null>(null)
   const onGolfSfx = useCallback((name: SfxName) => setSceneSfx((s) => ({ name, n: (s?.n ?? 0) + 1 })), [])
   const golfRef = useRef(golfView)
@@ -1075,6 +1078,19 @@ export function Room({ roomId, name, hostKey, onLeave, onOpenRoom }: Props) {
                 </Suspense>
               </div>
             )}
+            {tableMode && bruxoView && (
+              <div className="scene-host chess-host">
+                <Suspense
+                  fallback={
+                    <div className="scene-loading">
+                      <TvOff noise />
+                    </div>
+                  }
+                >
+                  <BruxoSceneLazy view={bruxoView} colors={colors} reducedMotion={reducedMotion} onMove={onChessMove} onSfx={onGolfSfx} />
+                </Suspense>
+              </div>
+            )}
             {tableMode && checkersView && (
               <div className="scene-host chess-host">
                 <Suspense
@@ -1314,16 +1330,16 @@ export function Room({ roomId, name, hostKey, onLeave, onOpenRoom }: Props) {
               />
             </Suspense>
           )}
-          {tableMode && chessView && (
+          {tableMode && (chessView ?? bruxoView) && (
             <Suspense fallback={null}>
               <ChessHudLazy
-                view={chessView}
+                view={(chessView ?? bruxoView)!}
                 canManage={!!game.lobby?.canManage}
                 onAct={gameApi.act}
                 onPlayAgain={() => {
                   const options = game.lobby?.options
                   gameApi.close()
-                  gameApi.open('chess', options)
+                  gameApi.open(bruxoView ? 'bruxo' : 'chess', options)
                 }}
                 onClose={gameApi.close}
                 onBackToScreens={() => setShowTable(false)}

@@ -182,6 +182,13 @@ const PATHS = {
       <ellipse cx="12" cy="9" rx="4" ry="2" />
     </>
   ),
+  wizard: (
+    <>
+      <path d="M12 2.5 7 16h10z" />
+      <path d="M3.5 16h17l-1.5 3h-14z" />
+      <path d="M10.5 9.5h.01M13 6.5h.01" strokeWidth="2.4" />
+    </>
+  ),
   velha: (
     <>
       <path d="M9 3.5v17M15 3.5v17M3.5 9h17M3.5 15h17" />

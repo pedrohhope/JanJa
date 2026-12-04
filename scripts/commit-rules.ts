@@ -35,6 +35,7 @@ export const SCOPES = {
   poker: 'mesa de poker: regras, cena, música, HUD',
   golfe: 'mini-golfe 3D: física, mapas, cena, HUD',
   xadrez: 'xadrez: regras, relógio, tabuleiro, HUD',
+  bruxo: 'Xadrez de bruxo: bonecos 3D, animações, golpes',
   damas: 'damas: regras, tabuleiro, HUD',
   magnata: 'Magnata: regras, tabuleiro, cartas, HUD',
   tiro: 'Tiro na Sala: simulação, rede, mapas, cena, HUD',

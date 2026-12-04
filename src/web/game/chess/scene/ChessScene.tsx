@@ -1,27 +1,20 @@
 import '@fontsource-variable/pixelify-sans'
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
-import { colorOf, typeOf, type Color, type PieceType, type Promo } from '../../../../shared/games/chess/rules'
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { typeOf } from '../../../../shared/games/chess/rules'
 import type { ChessSceneProps } from '../../contract'
 import { getPrefs, setPrefs } from '../../../storage'
 import { DuelFrame } from '../../duel/DuelFrame'
 import { Chess3D } from '../scene3d/Chess3D'
 import { CHEAT_START, cheatDone, cheatStep } from '../cheat'
-import { PIECE_SIZE, pieceRuns } from './pieces'
+import { PIECE_SIZE } from './pieces'
+import { CapturedList, Piece, pieceName, PromoPicker } from './parts'
+import { fileOf, rankOf, sqIndex, sqName, useChessPick } from './usePick'
 
 const CELL = PIECE_SIZE
 const BOARD = CELL * 8
 const LIGHT = '#C9B79C'
 const DARK = '#8C6E58'
-
 const FILES = 'abcdefgh'
-const NAME: Record<PieceType, [string, boolean]> = {
-  p: ['peão', false],
-  n: ['cavalo', false],
-  b: ['bispo', false],
-  r: ['torre', true],
-  q: ['dama', true],
-  k: ['rei', false]
-}
 
 type ViewMode = '2d' | '3d' | 'real'
 /**
@@ -31,50 +24,12 @@ type ViewMode = '2d' | '3d' | 'real'
  */
 const secret = { unlocked: false, real: false }
 
-const sqName = (f: number, r: number): string => FILES[f] + String(r + 1)
-const sqIndex = (s: string): number => s.charCodeAt(0) - 97 + (Number(s[1]) - 1) * 8
-const fileOf = (s: string): number => s.charCodeAt(0) - 97
-const rankOf = (s: string): number => Number(s[1]) - 1
-
-function pieceName(p: string): string {
-  const [n, fem] = NAME[typeOf(p)]
-  const c = colorOf(p) === 'w' ? (fem ? 'branca' : 'branco') : fem ? 'preta' : 'preto'
-  return `${n} ${c}`
-}
-
-/** desenho da peça em coordenadas da casa (0..16) */
-function Piece({ p }: { p: string }) {
-  return (
-    <>
-      {pieceRuns(typeOf(p), colorOf(p) as Color).map((r) => (
-        <rect key={`${r.x}-${r.y}`} x={r.x} y={r.y} width={r.w} height={1} fill={r.fill} />
-      ))}
-    </>
-  )
-}
-
-/** Peça solta (fora do tabuleiro): capturas e escolha da promoção. */
-function PieceIcon({ p, size }: { p: string; size: number }) {
-  return (
-    <svg viewBox={`0 0 ${CELL} ${CELL}`} width={size} height={size} shapeRendering="crispEdges" aria-hidden="true">
-      <Piece p={p} />
-    </svg>
-  )
-}
-
-const ORDER: PieceType[] = ['q', 'r', 'b', 'n', 'p']
-const sortCaptured = (xs: string[]): string[] => [...xs].sort((a, b) => ORDER.indexOf(typeOf(a)) - ORDER.indexOf(typeOf(b)))
-
 /** Tabuleiro do xadrez: arrastar ou clicar na peça e depois na casa. Teclado: setas, Enter e Esc. */
 export function ChessScene({ view, colors, reducedMotion, onMove }: ChessSceneProps) {
-  const flip = view.you?.color === 'b'
-  const myTurn = !!view.you && view.turn === view.you.color && !view.result
+  const pk = useChessPick(view, onMove)
+  const { flip, myTurn, sel, setSel, cursor, setCursor, focused, setFocused, promo, targets, col, row, at, pick, onKey } = pk
   const svgRef = useRef<SVGSVGElement>(null)
-  const [sel, setSel] = useState<string | null>(null)
-  const [cursor, setCursor] = useState(flip ? 'e7' : 'e2')
-  const [focused, setFocused] = useState(false)
   const [drag, setDrag] = useState<{ from: string; x: number; y: number; moved: boolean; wasSel: boolean } | null>(null)
-  const [promo, setPromo] = useState<{ from: string; to: string } | null>(null)
   /** lance que eu soltei arrastando: não anima de novo */
   const dropped = useRef<string | null>(null)
   /** 2D, 3D (escolha de cada pessoa, fica salva) ou o realista (segredo, só nesta aba) */
@@ -115,31 +70,11 @@ export function ChessScene({ view, colors, reducedMotion, onMove }: ChessScenePr
     return () => clearTimeout(id)
   }, [justUnlocked])
 
-  useEffect(() => {
-    setSel(null)
-    setPromo(null)
-    setDrag(null)
-  }, [view.moves.length, view.turn, myTurn])
-
-  const targets = sel ? (view.legal[sel] ?? []) : []
-
-  // casa <-> posição na tela (de pretas, o tabuleiro vira)
-  const col = (s: string) => (flip ? 7 - fileOf(s) : fileOf(s))
-  const row = (s: string) => (flip ? rankOf(s) : 7 - rankOf(s))
-  const at = (c: number, r: number) => (flip ? sqName(7 - c, r) : sqName(c, 7 - r))
+  useEffect(() => setDrag(null), [view.moves.length, view.turn, myTurn])
 
   const tryMove = (from: string, to: string, viaDrag = false) => {
-    const p = view.board[sqIndex(from)]
-    setSel(null)
-    if (typeOf(p) === 'p' && (rankOf(to) === 7 || rankOf(to) === 0)) return setPromo({ from, to })
     dropped.current = viaDrag ? from + to : null
-    onMove(from, to)
-  }
-
-  const pick = (s: string) => {
-    if (sel && targets.includes(s)) tryMove(sel, s)
-    else if (view.legal[s] && sel !== s) setSel(s)
-    else setSel(null)
+    pk.tryMove(from, to)
   }
 
   const toBoard = (e: PointerEvent): { x: number; y: number; sq: string | null } => {
@@ -176,26 +111,6 @@ export function ChessScene({ view, colors, reducedMotion, onMove }: ChessScenePr
     else if (sq === drag.from && drag.wasSel && !drag.moved) setSel(null)
   }
 
-  const onKey = (e: KeyboardEvent<Element>) => {
-    const d: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
-    if (d[e.key] || e.key === 'Enter' || e.key === ' ') setFocused(true)
-    if (d[e.key]) {
-      e.preventDefault()
-      const c = Math.min(7, Math.max(0, col(cursor) + d[e.key][0]))
-      const r = Math.min(7, Math.max(0, row(cursor) + d[e.key][1]))
-      setCursor(at(c, r))
-    } else if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault()
-      if (myTurn) pick(cursor)
-    } else if (e.key === 'Escape' && sel) {
-      e.stopPropagation()
-      setSel(null)
-    }
-  }
-
-  // a cor da peça capturada diz quem capturou
-  const captured = (by: Color) => sortCaptured(view.moves.flatMap((m) => (m.captured && colorOf(m.captured) !== by ? [m.captured] : [])))
-
   const last = view.lastMove
   const slideKey = view.moves.length
   const slide: CSSProperties | undefined =
@@ -210,16 +125,7 @@ export function ChessScene({ view, colors, reducedMotion, onMove }: ChessScenePr
     <DuelFrame
       view={view}
       colors={colors}
-      captured={(c) => {
-        const xs = captured(c)
-        return (
-          <span className="chess-captured-list" aria-label={xs.length ? `Capturou: ${xs.map(pieceName).join(', ')}` : undefined}>
-            {xs.map((p, i) => (
-              <PieceIcon key={i} p={p} size={20} />
-            ))}
-          </span>
-        )
-      }}
+      captured={(c) => <CapturedList view={view} by={c} />}
     >
       {(size) => (
         <>
@@ -359,48 +265,10 @@ export function ChessScene({ view, colors, reducedMotion, onMove }: ChessScenePr
             {focused ? `${cursor}: ${cursorPiece === '.' ? 'vazia' : pieceName(cursorPiece)}${sel ? `. Escolhida: ${sel}` : ''}` : ''}
           </div>
           {promo && view.you && (
-            <PromoPicker
-              color={view.you.color}
-              onPick={(p) => {
-                onMove(promo.from, promo.to, p)
-                setPromo(null)
-              }}
-              onCancel={() => setPromo(null)}
-            />
+<PromoPicker color={view.you.color} onPick={pk.choosePromo} onCancel={() => pk.setPromo(null)} />
           )}
         </>
       )}
     </DuelFrame>
-  )
-}
-
-function PromoPicker({ color, onPick, onCancel }: { color: Color; onPick: (p: Promo) => void; onCancel: () => void }) {
-  const first = useRef<HTMLButtonElement>(null)
-  useEffect(() => first.current?.focus(), [])
-  const names: Record<Promo, string> = { q: 'Dama', r: 'Torre', b: 'Bispo', n: 'Cavalo' }
-  return (
-    <div
-      className="chess-promo"
-      role="dialog"
-      aria-label="Promover o peão"
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') {
-          e.stopPropagation()
-          onCancel()
-        }
-      }}
-    >
-      <strong className="pixel-font">Virar o quê?</strong>
-      <div className="chess-promo-row">
-        {(['q', 'r', 'b', 'n'] as const).map((p, i) => (
-          <button key={p} ref={i === 0 ? first : undefined} onClick={() => onPick(p)} aria-label={names[p]} data-tip={names[p]}>
-            <PieceIcon p={color === 'w' ? p.toUpperCase() : p} size={48} />
-          </button>
-        ))}
-      </div>
-      <button className="chess-promo-cancel" onClick={onCancel}>
-        Cancelar
-      </button>
-    </div>
   )
 }

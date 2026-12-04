@@ -9,6 +9,7 @@
  *
  * Laboratórios: /dev/audio, /dev/poker (SceneLab), /dev/golf (GolfLab, o motor do golfe rodando local)
  * /dev/chess (ChessLab) e /dev/checkers (CheckersLab): xadrez e damas locais, com um bot de lances aleatórios;
+ * /dev/bruxo: o ChessLab com a cena do Xadrez de bruxo (`?bot=0&fen=...`, `window.__bruxo`);
  * /dev/shooter (ShooterLab): o Tiro na Sala com robôs, sem rede (`?map=quintal&bots=3`, `window.__tiro`).
  * /dev/briga (BrawlLab): a Briga na Sala com robôs, sem rede (`?arena=telhado&bots=3&char=janja&nivel=dificil&modo=tempo`, `window.__briga`, tecla ` liga as caixas de golpe e o fps);
  * /dev/tycoon (TycoonLab): o Magnata com até 5 bots; /dev/truco (TrucoLab): truco com bots (?n=2, 4 ou 6);
@@ -18,7 +19,7 @@
  * /dev/corrida (RaceLab): a Corrida na Sala com robôs, sem rede (`?pista=quintal&bots=3&voltas=3&nivel=dificil&ver=1`, `window.__corrida`);
  * /dev/velha (VelhaLab): Velha ao quadrado contra um bot de lances aleatórios (`?bot=0&min=5`, `window.__velha`).
  */
-import type { ComponentType } from 'react'
+import { createElement, type ComponentType } from 'react'
 
 export interface DevRoute {
   path: string
@@ -30,6 +31,7 @@ export const DEV_ROUTES: DevRoute[] = [
   { path: '/dev/poker', load: () => import('./SceneLab').then((m) => ({ default: m.SceneLab })) },
   { path: '/dev/golf', load: () => import('./GolfLab').then((m) => ({ default: m.GolfLab })) },
   { path: '/dev/chess', load: () => import('./ChessLab').then((m) => ({ default: m.ChessLab })) },
+  { path: '/dev/bruxo', load: () => import('./ChessLab').then((m) => ({ default: () => createElement(m.ChessLab, { bruxo: true }) })) },
   { path: '/dev/checkers', load: () => import('./CheckersLab').then((m) => ({ default: m.CheckersLab })) },
   { path: '/dev/tycoon', load: () => import('./TycoonLab').then((m) => ({ default: m.TycoonLab })) },
   { path: '/dev/shooter', load: () => import('./ShooterLab').then((m) => ({ default: m.ShooterLab })) },

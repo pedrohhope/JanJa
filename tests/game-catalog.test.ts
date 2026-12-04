@@ -32,7 +32,8 @@ const DEFAULTS: Record<GameId, unknown> = {
   stop: { categories: DEFAULT_CATEGORIES, rounds: 5, seconds: 120 },
   velha: DEFAULT_VELHA_OPTIONS,
   pife: {},
-  race: DEFAULT_RACE_OPTIONS
+  race: DEFAULT_RACE_OPTIONS,
+  bruxo: DEFAULT_CHESS_OPTIONS
 }
 
 const accepts = (id: GameId, options: unknown): boolean => !isGameError(GAMES[id]!.parseOptions(options))

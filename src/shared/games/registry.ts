@@ -1,4 +1,5 @@
 import { brawlGame } from './brawl'
+import { bruxoGame } from './bruxo'
 import { checkersGame } from './checkers'
 import { chessGame } from './chess'
 import { golfGame } from './golf'
@@ -35,5 +36,6 @@ export const GAMES: GameRegistry = {
   stop: stopGame,
   velha: velhaGame,
   pife: pifeGame,
-  race: raceGame
+  race: raceGame,
+  bruxo: bruxoGame
 }

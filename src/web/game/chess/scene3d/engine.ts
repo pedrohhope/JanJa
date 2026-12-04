@@ -108,7 +108,7 @@ function disposeTree(o: Object3D): void {
 }
 
 /** textura de texto em pixel (letras e números da borda) */
-function textTexture(text: string, color: string): CanvasTexture {
+export function textTexture(text: string, color: string): CanvasTexture {
   const cv = document.createElement('canvas')
   cv.width = 16
   cv.height = 16
@@ -125,7 +125,7 @@ function textTexture(text: string, color: string): CanvasTexture {
 }
 
 /** quadradinho vazado (cursor do teclado) */
-function outlineTexture(color: string): CanvasTexture {
+export function outlineTexture(color: string): CanvasTexture {
   const cv = document.createElement('canvas')
   cv.width = 16
   cv.height = 16

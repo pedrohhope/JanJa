@@ -299,6 +299,29 @@ export function sfxPlan(name: SfxName, count = 1): SfxVoice[] {
         { kind: 'pulse', t: 0.24, dur: 0.32, freq: hz('B5'), vel: 0.16, duty: 0.5 },
         { kind: 'tri', t: 0.24, dur: 0.3, freq: hz('E3'), vel: 0.3 }
       ]
+    // ---------- xadrez de bruxo ----------
+    case 'bruxo-golpe':
+      // espada, martelo ou encontrão cortando o ar
+      return [
+        { kind: 'noise', t: 0.12, dur: 0.2, vel: 0.32, attack: 0.05, filter: { type: 'bandpass', freq: 600, freqEnd: 3000, q: 1.3 } },
+        { kind: 'tri', t: 0.12, dur: 0.12, freq: 260, freqEnd: 140, vel: 0.14 }
+      ]
+    case 'bruxo-magia':
+      // brilho que sobe e um zumbido
+      return [
+        { kind: 'pulse', t: 0, dur: 0.28, freq: hz('E5'), freqEnd: hz('E6'), vel: 0.12, duty: 0.125 },
+        { kind: 'sine', t: 0.04, dur: 0.3, freq: hz('B5'), freqEnd: hz('B6'), vel: 0.1 },
+        { kind: 'noise', t: 0, dur: 0.3, vel: 0.14, attack: 0.08, filter: { type: 'highpass', freq: 3500, freqEnd: 7000 } }
+      ]
+    case 'bruxo-quebra': {
+      // pedra estourando: pancada grave e um monte de cacos caindo
+      const v: SfxVoice[] = [
+        { kind: 'noise', t: 0, dur: 0.45, vel: 0.62, attack: 0.003, filter: { type: 'lowpass', freq: 3200, freqEnd: 180, q: 0.9 } },
+        { kind: 'tri', t: 0, dur: 0.22, freq: 150, freqEnd: 45, vel: 0.6 }
+      ]
+      for (let i = 0; i < 7; i++) v.push(click(0.08 + i * 0.045 + (i % 3) * 0.012, 0.22 - i * 0.02, 2400 + ((i * 5) % 7) * 400))
+      return v
+    }
     case 'corrida-chegada':
       return ['C5', 'E5', 'G5', 'C6', 'E6'].map((n, i) => ({ kind: 'pulse', t: i * 0.08, dur: i === 4 ? 0.4 : 0.1, freq: hz(n), vel: 0.15, duty: 0.25 }) as SfxVoice).concat(click(0, 0.2, 4000))
   }

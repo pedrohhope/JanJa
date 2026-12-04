@@ -63,12 +63,12 @@ class Room {
 const errors = (c: C) => c.inbox.filter((m) => m.type === 'game-error')
 
 describe('servidor + xadrez', () => {
-  async function game(minutes = 5) {
+  async function game(minutes = 5, gameId: 'chess' | 'bruxo' = 'chess') {
     const r = new Room()
     const host = await r.join('Pedro', HOST_KEY)
     const bia = await r.join('Bia')
     const caio = await r.join('Caio')
-    await host.say({ type: 'game-open', gameId: 'chess', options: { minutes } })
+    await host.say({ type: 'game-open', gameId, options: { minutes } })
     for (const p of [host, bia]) await p.say({ type: 'game-sit' })
     await caio.say({ type: 'game-sit' })
     expect(errors(caio).at(-1)).toMatchObject({ code: 'mesa-cheia' })
@@ -90,6 +90,19 @@ describe('servidor + xadrez', () => {
     // fora da vez
     await white.say({ type: 'game-action', seq: white.seq(), action: { type: 'move', from: 'd2', to: 'd4' } })
     expect(errors(white).at(-1)).toMatchObject({ code: 'nao-e-sua-vez' })
+  })
+
+  it('Xadrez de bruxo: mesmo motor do xadrez, com captura e relógio', async () => {
+    const { white, black, caio } = await game(5, 'bruxo')
+    const play = (c: C, from: string, to: string) => c.say({ type: 'game-action', seq: c.seq(), action: { type: 'move', from, to } })
+    await play(white, 'e2', 'e4')
+    await play(black, 'd7', 'd5')
+    await play(white, 'e4', 'd5')
+    expect(errors(white)).toHaveLength(0)
+    const v = caio.view()!
+    expect(v.moves.map((m) => m.san)).toEqual(['e4', 'd5', 'exd5'])
+    expect(v.moves[2].captured).toBe('p')
+    expect(v.clock).not.toBeNull()
   })
 
   it('o alarme derruba quem estoura o tempo', async () => {

@@ -25,7 +25,7 @@ import { TRACK_DEFS } from '../../../shared/games/race/tracks'
 import { DEFAULT_RACE_OPTIONS, MAX_BOTS as RACE_MAX_BOTS, RACE_LAPS } from '../../../shared/games/race/types'
 
 /** ícones usados aqui (subconjunto de IconName; fica local porque o tsconfig dos testes não compila TSX) */
-export type IconName = 'cards' | 'flag' | 'pawn' | 'checker' | 'dice' | 'sword' | 'target' | 'fist' | 'car' | 'anchor' | 'search' | 'eight' | 'pencil' | 'velha' | 'users' | 'clock' | 'crown' | 'focus' | 'grid' | 'chart' | 'mouse' | 'sliders' | 'plus' | 'chat' | 'check' | 'stop' | 'warn'
+export type IconName = 'cards' | 'flag' | 'pawn' | 'checker' | 'dice' | 'sword' | 'target' | 'fist' | 'car' | 'anchor' | 'search' | 'eight' | 'pencil' | 'velha' | 'wizard' | 'users' | 'clock' | 'crown' | 'focus' | 'grid' | 'chart' | 'mouse' | 'sliders' | 'plus' | 'chat' | 'check' | 'stop' | 'warn'
 
 export type GameCategory = 'cartas' | 'tabuleiro' | 'acao'
 /** filtros da vitrine; `rapidos` pega os jogos marcados com `quick` */
@@ -701,6 +701,29 @@ const ENTRIES: Omit<GameEntry, 'channel'>[] = [
       const track = v.trackId === 'sorteio' ? 'pista sorteada' : v.trackId === 'quintal' ? TRACK_DEFS.quintal.name : TRACK_DEFS.sala.name
       return `${track}, ${asNum(v.laps, 5)} voltas, ${botsText(asNum(v.bots, 0))}`
     }
+  },
+  {
+    id: 'bruxo',
+    name: 'Xadrez de bruxo',
+    title: 'Xadrez de bruxo',
+    icon: 'wizard',
+    line: 'Xadrez em que as peças brigam de verdade',
+    description:
+      'As regras do xadrez, num tabuleiro de pedra em 3D em que cada peça é um boneco vivo. Quem captura bate: o peão desce a espada, o cavalo pisa, o bispo solta magia, e a peça do outro se despedaça.',
+    how: [
+      { icon: 'wizard', text: 'Toque na peça e depois na casa; arraste para girar o tabuleiro.' },
+      { icon: 'sword', text: 'Capturou? A sua peça vai até a outra e ela vira caco.' },
+      { icon: 'clock', text: 'Mesmas regras e relógio do xadrez: mate, empate e tempo.' }
+    ],
+    category: 'tabuleiro',
+    quick: false,
+    people: '2 pessoas',
+    time: '10 a 30 min',
+    bots: false,
+    openLabel: 'Abrir partida',
+    controls: [{ kind: 'segment', key: 'minutes', label: 'Relógio de cada um', icon: 'clock', choices: CLOCK_CHOICES }],
+    defaults: () => ({ ...DEFAULT_CHESS_OPTIONS }),
+    summary: clockSummary
   }
 ]
 

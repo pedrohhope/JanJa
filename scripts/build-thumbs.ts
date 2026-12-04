@@ -27,8 +27,8 @@ const OUT_H = 360
 const QUALITY = 0.78
 const MAX_KB = 45
 
-type GameId = 'poker' | 'golf' | 'chess' | 'checkers' | 'tycoon' | 'truco' | 'shooter' | 'brawl' | 'naval' | 'mystery' | 'pool' | 'stop' | 'velha' | 'pife' | 'race'
-const ORDER: GameId[] = ['poker', 'golf', 'chess', 'checkers', 'tycoon', 'truco', 'shooter', 'brawl', 'naval', 'mystery', 'pool', 'stop', 'velha', 'pife', 'race']
+type GameId = 'poker' | 'golf' | 'chess' | 'checkers' | 'tycoon' | 'truco' | 'shooter' | 'brawl' | 'naval' | 'mystery' | 'pool' | 'stop' | 'velha' | 'pife' | 'race' | 'bruxo'
+const ORDER: GameId[] = ['poker', 'golf', 'chess', 'checkers', 'tycoon', 'truco', 'shooter', 'brawl', 'naval', 'mystery', 'pool', 'stop', 'velha', 'pife', 'race', 'bruxo']
 
 interface Frame {
   /** o que este quadro mostra (vai para o relatório) */
@@ -61,6 +61,19 @@ const settle = async (page: Page, ms: number) => {
 const FEN_ITALIANA = 'r1bq1rk1/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQ1RK1 w - - 0 6'
 const FEN_SICILIANA = 'r1bq1rk1/pp2ppbp/2np1np1/8/3NP3/2N1BP2/PPPQ2PP/R3KB1R w KQ - 2 9'
 const FEN_FINAL = '2r2rk1/pp3ppp/2n1bn2/q2p4/3P4/2N1PN2/PPQ1BPPP/2R2RK1 w - - 4 14'
+
+/** Xadrez de bruxo: faz a captura e tira o print logo depois do golpe (a peça estourando) */
+const bruxoShot = (what: string, fen: string, move: string, after: number, dist: number): Frame => ({
+  what: `Xadrez de bruxo: ${what}`,
+  url: `/dev/bruxo?bot=0&lado=w&min=10&fen=${encodeURIComponent(fen)}`,
+  run: async (page) => {
+    await waitFor(page, `!!window.__bruxo3d && !!window.__bruxo`, 30_000)
+    await sleep(2500)
+    await ev(page, `window.__bruxo3d.zoom(${dist}); window.__bruxo.move('${move.slice(0, 2)}', '${move.slice(2, 4)}')`)
+    await waitFor(page, `!!window.__bruxo3d.peek()`)
+    await page.waitForFunction(`(() => { const p = window.__bruxo3d.peek(); return !p || p.t >= p.hit + ${after} })()`, { timeout: 30_000, polling: 16 })
+  }
+})
 
 const golfShot = (map: string, hole: number, overview = false): Frame => ({
   what: `${map}, buraco ${hole}: tacada a caminho do buraco`,
@@ -296,6 +309,11 @@ const PLANS: Record<GameId, Frame[]> = {
     url: `/dev/chess?bot=0&min=10&fen=${encodeURIComponent(fen)}`,
     run: (page: Page) => settle(page, 1200)
   })),
+  bruxo: [
+    bruxoShot('o peão desce a espada e a peça preta estoura', 'rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq d6 0 2', 'e4d5', 0.06, 12.5),
+    bruxoShot('o cavalo salta e pisa no cavalo preto', FEN_SICILIANA, 'd4c6', 0.05, 13),
+    bruxoShot('a bola de luz do bispo acerta o peão', FEN_ITALIANA, 'c4f7', 0.04, 13.5)
+  ],
   checkers: [
     '.b.b.b.b/b.b...b./.b...b.b/..b...w./.w.w.w../w...w.w./...w...w/w.w...w. w',
     '.b...b.b/b.b...../......../..b.b.b./.w.W..../w.b.w.w./.w...w.w/w.w...w. w',

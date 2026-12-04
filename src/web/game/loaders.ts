@@ -4,7 +4,7 @@
 import type { BrawlSceneProps } from './brawl/scene'
 import type { RaceSceneProps } from './race/scene'
 import type { ShooterSceneProps } from './shooter/contract'
-import type { CheckersSceneProps, ChessSceneProps, GameAudio, GolfSceneProps, MysterySceneProps, NavalSceneProps, PokerSceneProps, PoolSceneProps, StopSceneProps, TrucoSceneProps, TycoonSceneProps, VelhaSceneProps, PifeSceneProps } from './contract'
+import type { BruxoSceneProps, CheckersSceneProps, ChessSceneProps, GameAudio, GolfSceneProps, MysterySceneProps, NavalSceneProps, PokerSceneProps, PoolSceneProps, StopSceneProps, TrucoSceneProps, TycoonSceneProps, VelhaSceneProps, PifeSceneProps } from './contract'
 import type { ComponentType } from 'react'
 import { loadChunk } from '../version'
 
@@ -18,6 +18,10 @@ export const loadGolfScene = (): Promise<{ default: ComponentType<GolfSceneProps
 /** tabuleiro do xadrez (SVG, sem biblioteca de desenho) */
 export const loadChessScene = (): Promise<{ default: ComponentType<ChessSceneProps> }> =>
   import('./chess/scene').then((m) => ({ default: m.ChessScene }))
+
+/** Xadrez de bruxo: a casca é leve; o Three.js e os bonecos carregam depois, por `loadChunk` */
+export const loadBruxoScene = (): Promise<{ default: ComponentType<BruxoSceneProps> }> =>
+  import('./bruxo/scene').then((m) => ({ default: m.BruxoScene }))
 
 /** tabuleiro das damas (SVG, sem biblioteca de desenho) */
 export const loadCheckersScene = (): Promise<{ default: ComponentType<CheckersSceneProps> }> =>

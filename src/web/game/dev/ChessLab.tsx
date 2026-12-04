@@ -6,6 +6,7 @@ import { isGameError, seededRng } from '../../../shared/games/types'
 import { ChessHud } from '../../ui/ChessHud'
 import { toneOf } from '../../ui/Avatar'
 import { ChessScene } from '../chess/scene/ChessScene'
+import { BruxoScene } from '../bruxo/scene/BruxoScene'
 
 const PLAYERS = [
   { playerId: 'eu', name: 'Você' },
@@ -18,8 +19,10 @@ const ctx = () => ({ now: Date.now(), rng: seededRng(Number(new URLSearchParams(
  * Laboratório do xadrez (só em dev): o motor de verdade rodando aqui mesmo, sem servidor.
  * `?fen=...&min=5&bot=0&seed=1` (bot=0: você joga dos dois lados) e
  * `window.__chess.move('e2', 'e4')`, `.fen()`, `.state()`.
+ * `/dev/bruxo` é o mesmo laboratório com a cena do Xadrez de bruxo (`window.__bruxo`, `?bot=0` para
+ * testar as capturas à mão, `&reduced=1` sem animação).
  */
-export function ChessLab(): ReactElement {
+export function ChessLab({ bruxo = false }: { bruxo?: boolean }): ReactElement {
   const q = new URLSearchParams(location.search)
   const bot = q.get('bot') !== '0'
   const minutes = Number(q.get('min') ?? 0) as ChessMinutes
@@ -63,7 +66,7 @@ export function ChessLab(): ReactElement {
   }, [bot, state])
 
   useEffect(() => {
-    ;(window as unknown as { __chess: unknown }).__chess = {
+    ;(window as unknown as Record<string, unknown>)[bruxo ? '__bruxo' : '__chess'] = {
       move: (from: string, to: string, promo?: 'q' | 'r' | 'b' | 'n') => act(actor(ref.current), { type: 'move', from, to, promo }),
       fen: () => toFen(ref.current.pos),
       state: () => ref.current
@@ -71,16 +74,22 @@ export function ChessLab(): ReactElement {
   })
 
   const me = actor(state)
-  const v = view(state, me, Date.now())
+  // `?lado=w|b`: a tela fica sempre do lado escolhido (prints e testes), mesmo jogando dos dois lados
+  const pov = q.get('lado')
+  const v = view(state, pov === 'w' || pov === 'b' ? state.players[pov].playerId : me, Date.now())
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', background: '#221C19', color: '#F3EBDD' }}>
       <div style={{ display: 'flex', gap: 8, padding: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-        <strong>Laboratório do xadrez</strong>
+        <strong>{bruxo ? 'Laboratório do Xadrez de bruxo' : 'Laboratório do xadrez'}</strong>
         <button onClick={() => setState(fresh())}>Recomeçar</button>
         <code style={{ fontSize: 12, color: '#B7A99A' }}>{toFen(state.pos)}</code>
       </div>
       <div style={{ position: 'relative', flex: 1, minHeight: 0 }}>
-        <ChessScene view={v} colors={colors} reducedMotion={false} onMove={(from, to, promo) => act(me, { type: 'move', from, to, promo })} />
+        {bruxo ? (
+          <BruxoScene view={v} colors={colors} reducedMotion={q.get('reduced') === '1'} onMove={(from, to, promo) => act(me, { type: 'move', from, to, promo })} onSfx={(n) => console.debug('[bruxo] som', n)} />
+        ) : (
+          <ChessScene view={v} colors={colors} reducedMotion={false} onMove={(from, to, promo) => act(me, { type: 'move', from, to, promo })} />
+        )}
       </div>
       <ChessHud
         view={v}

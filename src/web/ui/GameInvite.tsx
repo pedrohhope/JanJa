@@ -20,7 +20,10 @@ export function GameInvite({ gameId, openedBy, onSit, onLater }: Props) {
   const stop = gameId === 'stop'
   const velha = gameId === 'velha'
   const pife = gameId === 'pife'
-  const text = pife
+  const bruxo = gameId === 'bruxo'
+  const text = bruxo
+    ? `${openedBy} chamou para um Xadrez de bruxo`
+    : pife
     ? `${openedBy} abriu uma mesa de Pife`
     : velha
     ? `${openedBy} chamou para uma Velha ao quadrado`
@@ -44,11 +47,11 @@ export function GameInvite({ gameId, openedBy, onSit, onLater }: Props) {
   return (
     <div className="game-invite" role="status">
       <span className="game-invite-icon">
-        <Icon name={velha ? 'velha' : stop ? 'pencil' : pool ? 'eight' : mystery ? 'search' : naval ? 'anchor' : truco ? 'sword' : golf ? 'flag' : tycoon ? 'dice' : gameId === 'checkers' ? 'checker' : chess ? 'pawn' : 'cards'} size={20} />
+        <Icon name={bruxo ? 'wizard' : velha ? 'velha' : stop ? 'pencil' : pool ? 'eight' : mystery ? 'search' : naval ? 'anchor' : truco ? 'sword' : golf ? 'flag' : tycoon ? 'dice' : gameId === 'checkers' ? 'checker' : chess ? 'pawn' : 'cards'} size={20} />
       </span>
       <span className="game-invite-text">{text}</span>
       <button className="primary" onClick={onSit}>
-        {golf || tycoon || stop ? 'Entrar' : chess || velha ? 'Jogar' : 'Sentar'}
+        {golf || tycoon || stop ? 'Entrar' : chess || velha || bruxo ? 'Jogar' : 'Sentar'}
       </button>
       <button onClick={onLater}>Agora não</button>
     </div>

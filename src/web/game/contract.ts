@@ -99,6 +99,12 @@ export interface ChessSceneProps {
   onMove: (from: string, to: string, promo?: Promo) => void
 }
 
+/** Xadrez de bruxo: o mesmo lance do xadrez, num tabuleiro 3D em que as peças brigam. */
+export interface BruxoSceneProps extends ChessSceneProps {
+  /** sons no ritmo da animação (golpe, magia, a peça se despedaçando) */
+  onSfx?: (name: SfxName) => void
+}
+
 /** Tabuleiro das damas (SVG em pixel art), no mesmo molde do xadrez. */
 export interface CheckersSceneProps {
   view: CheckersView
@@ -271,6 +277,10 @@ export type SfxName =
   | 'corrida-volta'
   | 'corrida-ultima'
   | 'corrida-chegada'
+  // xadrez de bruxo
+  | 'bruxo-golpe'
+  | 'bruxo-magia'
+  | 'bruxo-quebra'
 
 /** nomes de efeito do tiro (a cena pede por string; isto valida) */
 export const SHOOTER_SFX: readonly SfxName[] = [

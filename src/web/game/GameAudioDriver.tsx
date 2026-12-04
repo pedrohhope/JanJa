@@ -38,6 +38,7 @@ import {
   golfTrackForEvent,
   sfxForEvent,
   trackForEvent,
+  bruxoSfxForEvent,
   trucoSfxForEvent,
   trucoTrackForEvent,
   tycoonSfxForEvent,
@@ -56,6 +57,7 @@ export interface MicProbe {
 function cueFor(gameId: GameId, ev: unknown): SfxCue | null {
   if (gameId === 'golf') return golfSfxForEvent(ev as GolfEvent)
   if (gameId === 'chess') return chessSfxForEvent(ev as ChessEvent)
+  if (gameId === 'bruxo') return bruxoSfxForEvent(ev as ChessEvent)
   if (gameId === 'checkers') return checkersSfxForEvent(ev as CheckersEvent)
   if (gameId === 'tycoon') return tycoonSfxForEvent(ev as TycoonEvent)
   if (gameId === 'truco') return trucoSfxForEvent(ev as TrucoEvent)
@@ -70,7 +72,7 @@ function cueFor(gameId: GameId, ev: unknown): SfxCue | null {
 
 function trackFor(gameId: GameId, ev: unknown): MusicTrack | null {
   if (gameId === 'golf') return golfTrackForEvent(ev as GolfEvent)
-  if (gameId === 'chess') return chessTrackForEvent(ev as ChessEvent)
+  if (gameId === 'chess' || gameId === 'bruxo') return chessTrackForEvent(ev as ChessEvent)
   if (gameId === 'checkers') return checkersTrackForEvent(ev as CheckersEvent)
   if (gameId === 'tycoon') return tycoonTrackForEvent(ev as TycoonEvent)
   if (gameId === 'truco') return trucoTrackForEvent(ev as TrucoEvent)

@@ -151,6 +151,15 @@ export function chessSfxForEvent(ev: ChessEvent): SfxCue | null {
   }
 }
 
+/**
+ * Som de um evento do Xadrez de bruxo: o passo, o golpe e a quebra vêm da cena, no ritmo da animação;
+ * aqui só o começo, o xeque, o pedido de empate e o fim.
+ */
+export function bruxoSfxForEvent(ev: ChessEvent): SfxCue | null {
+  if (ev.type === 'move') return ev.check ? { name: 'turn' } : null
+  return chessSfxForEvent(ev)
+}
+
 export function chessTrackForEvent(ev: ChessEvent): MusicTrack | null {
   if (ev.type === 'start') return 'calma'
   if (ev.type === 'end') return 'vitoria'
