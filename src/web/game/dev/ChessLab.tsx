@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { apply, nextDeadline, setup, tick, view, type ChessState } from '../../../shared/games/chess/engine'
 import { toFen } from '../../../shared/games/chess/rules'
+import { getPrefs, setPrefs } from '../../storage'
 import type { ChessAction, ChessMinutes } from '../../../shared/games/chess/types'
 import { isGameError, seededRng } from '../../../shared/games/types'
 import { ChessHud } from '../../ui/ChessHud'
@@ -74,6 +75,9 @@ export function ChessLab({ bruxo = false }: { bruxo?: boolean }): ReactElement {
   })
 
   const me = actor(state)
+  // `?visual=real|pixel` (Xadrez de bruxo): escolhe o visual antes da cena abrir
+  const visual = q.get('visual')
+  if (bruxo && (visual === 'real' || visual === 'pixel') && getPrefs().bruxoReal !== (visual === 'real')) setPrefs({ bruxoReal: visual === 'real' })
   // `?lado=w|b`: a tela fica sempre do lado escolhido (prints e testes), mesmo jogando dos dois lados
   const pov = q.get('lado')
   const v = view(state, pov === 'w' || pov === 'b' ? state.players[pov].playerId : me, Date.now())

@@ -4,7 +4,9 @@ import type { BruxoSceneProps, SfxName } from '../../contract'
 import { DuelFrame } from '../../duel/DuelFrame'
 import { CapturedList, pieceName, PromoPicker } from '../../chess/scene/parts'
 import { sqIndex, useChessPick } from '../../chess/scene/usePick'
-import { Bruxo3D } from './Bruxo3D'
+import { getPrefs, setPrefs } from '../../../storage'
+import { isTouchOnly, tiro3dOn } from '../../shooter/hudLogic'
+import { Bruxo3D, type BruxoVisual } from './Bruxo3D'
 import type { CueKind } from './choreo'
 
 /** som de cada momento da animação */
@@ -25,6 +27,12 @@ export function BruxoScene({ view, colors, reducedMotion, onMove, onSfx }: Bruxo
   const pk = useChessPick(view, onMove)
   const { flip, myTurn, sel, cursor, setCursor, focused, setFocused, promo, targets, pick, onKey } = pk
   const [resetSeq, setResetSeq] = useState(0)
+  /** visual: escolha salva; sem escolha, realista no computador e 8 bits no celular (mais leve) */
+  const [visual, setVisual] = useState<BruxoVisual>(() => (tiro3dOn(getPrefs().bruxoReal, isTouchOnly()) ? 'real' : 'pixel'))
+  const chooseVisual = (v: BruxoVisual) => {
+    setVisual(v)
+    setPrefs({ bruxoReal: v === 'real' })
+  }
   const youLabel = view.you ? `Você joga de ${view.you.color === 'w' ? 'brancas' : 'pretas'}.` : 'Você está assistindo.'
   const cursorPiece = view.board[sqIndex(cursor)]
   const loser = view.result?.winner ? (view.result.winner === 'w' ? 'b' : 'w') : null
@@ -33,7 +41,13 @@ export function BruxoScene({ view, colors, reducedMotion, onMove, onSfx }: Bruxo
     <DuelFrame view={view} colors={colors} captured={(c) => <CapturedList view={view} by={c} />}>
       {(size) => (
         <>
-          <div className="chess-view-toggle" role="group" aria-label="Câmera">
+          <div className="chess-view-toggle" role="group" aria-label="Visual e câmera">
+            <button className={visual === 'pixel' ? 'on' : ''} aria-pressed={visual === 'pixel'} onClick={() => chooseVisual('pixel')} data-tip="Visual 8 bits: mais leve">
+              8 bits
+            </button>
+            <button className={`chess-real-btn ${visual === 'real' ? 'on' : ''}`} aria-pressed={visual === 'real'} onClick={() => chooseVisual('real')} data-tip="Visual realista: mármore, ouro e brilho">
+              Real
+            </button>
             <button onClick={() => setResetSeq((n) => n + 1)} aria-label="Câmera de volta ao lugar" data-tip="Câmera de volta ao lugar">
               ↺
             </button>
@@ -48,6 +62,8 @@ export function BruxoScene({ view, colors, reducedMotion, onMove, onSfx }: Bruxo
             onBlur={() => setFocused(false)}
           >
             <Bruxo3D
+              key={visual}
+              visual={visual}
               width={size}
               height={size}
               resetSeq={resetSeq}

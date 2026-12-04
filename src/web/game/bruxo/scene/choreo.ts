@@ -3,8 +3,8 @@
  * o instante em que a vítima se despedaça e os sons. A cena só avalia `sample(ator, t)` a cada quadro.
  *
  * Cada tipo de peça briga de um jeito (`STYLE`): o peão chega perto e desce a espada, o cavalo salta e
- * pisa em cima, o bispo lança uma bola de luz do cajado, a torre corre e dá um encontrão, a dama gira e
- * solta um raio e o rei desce o martelo. Tempos em segundos, posições em casas (o centro do tabuleiro é 0).
+ * pisa em cima, o bispo lança uma bola de luz do cajado, a torre corre e dá um encontrão, a dama dança
+ * girando com as duas espadas e corta em X e o rei desce o martelo. Tempos em segundos, posições em casas (o centro do tabuleiro é 0).
  */
 import { colorOf, typeOf, type PieceType } from '../../../../shared/games/chess/rules'
 import { fileOf, rankOf, type MovePlan, type Mover } from './plan'
@@ -17,8 +17,8 @@ export interface Vec {
 /** centro da casa: brancas do lado +z (igual ao xadrez 3D) */
 export const posOf = (sq: string): Vec => ({ x: fileOf(sq) - 3.5, z: 3.5 - rankOf(sq) })
 
-export type Style = 'espada' | 'salto' | 'raio' | 'investida' | 'feitico' | 'martelo'
-export const STYLE: Record<PieceType, Style> = { p: 'espada', n: 'salto', b: 'raio', r: 'investida', q: 'feitico', k: 'martelo' }
+export type Style = 'espada' | 'salto' | 'raio' | 'investida' | 'danca' | 'martelo'
+export const STYLE: Record<PieceType, Style> = { p: 'espada', n: 'salto', b: 'raio', r: 'investida', q: 'danca', k: 'martelo' }
 
 export type Act = 'stand' | 'walk' | 'run' | 'leap' | 'windup' | 'attack' | 'recoil' | 'cower'
 
@@ -58,8 +58,8 @@ export interface Choreo {
   style: Style | null
   /** instante em que a vítima se despedaça */
   hit: number | null
-  /** bola de luz (bispo) ou raio (dama), da mão de quem lança até a vítima */
-  shot: { t0: number; t1: number; kind: 'orb' | 'bolt' } | null
+  /** bola de luz do bispo, da ponta do cajado até a vítima */
+  shot: { t0: number; t1: number; kind: 'orb' } | null
   victimAt: Vec | null
   /** instante em que o peão vira outra peça */
   promoAt: number | null
@@ -69,13 +69,13 @@ const WALK_SPEED = 1.7
 const RUN_SPEED = 5.5
 const TURN_RATE = 9
 /** distância do centro da vítima em que cada um para para bater */
-const REACH: Partial<Record<Style, number>> = { espada: 0.62, martelo: 0.7, investida: 0.5 }
+const REACH: Partial<Record<Style, number>> = { espada: 0.62, martelo: 0.7, investida: 0.5, danca: 0.66 }
 /** duração do golpe e o momento (fração) em que acerta / lança */
-const ATTACK: Record<'espada' | 'martelo' | 'raio' | 'feitico', { dur: number; at: number }> = {
+const ATTACK: Record<'espada' | 'martelo' | 'raio' | 'danca', { dur: number; at: number }> = {
   espada: { dur: 0.85, at: 0.42 },
   martelo: { dur: 1.05, at: 0.6 },
   raio: { dur: 0.8, at: 0.45 },
-  feitico: { dur: 1.05, at: 0.52 }
+  danca: { dur: 1.3, at: 0.72 }
 }
 
 /** para onde a peça olha parada: brancas para o lado das pretas (-z) e vice-versa */
@@ -166,11 +166,13 @@ export function choreograph(plan: MovePlan): Choreo {
     const vAt = posOf(victim.sq)
     style = STYLE[typeOf(mover.piece)]
     tr.face(vAt)
-    if (style === 'espada' || style === 'martelo') {
+    if (style === 'espada' || style === 'martelo' || style === 'danca') {
       tr.go(strikePoint(from, vAt, REACH[style]!), 'walk')
       const a = tr.hold(ATTACK[style].dur, 'attack')
       cues.push({ t: a.t0 + 0.05, kind: 'swing' })
       hit = a.t0 + ATTACK[style].dur * ATTACK[style].at
+      // a dança corta o ar na volta e de novo no X
+      if (style === 'danca') cues.push({ t: a.t0 + 0.35, kind: 'swing' }, { t: hit - 0.1, kind: 'swing' })
       tr.hold(0.15)
       tr.go(to, 'walk')
     } else if (style === 'investida') {
@@ -187,14 +189,13 @@ export function choreograph(plan: MovePlan): Choreo {
       hit = tr.t - 0.02
       tr.hold(0.4, 'recoil')
     } else {
-      // raio (bispo) e feitiço (dama): de longe
-      const k = ATTACK[style]
+      // raio (bispo): de longe
+      const k = ATTACK.raio
       const a = tr.hold(k.dur, 'attack')
       const launch = a.t0 + k.dur * k.at
       cues.push({ t: launch, kind: 'cast' })
-      const travel = style === 'raio' ? 0.16 + 0.06 * dist(from, vAt) : 0.1
-      hit = launch + travel
-      shot = { t0: launch, t1: style === 'raio' ? hit : hit + 0.28, kind: style === 'raio' ? 'orb' : 'bolt' }
+      hit = launch + 0.16 + 0.06 * dist(from, vAt)
+      shot = { t0: launch, t1: hit, kind: 'orb' }
       if (tr.t < hit + 0.2) tr.hold(hit + 0.2 - tr.t)
       tr.go(to, 'walk')
     }

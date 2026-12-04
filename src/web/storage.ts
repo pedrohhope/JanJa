@@ -109,6 +109,8 @@ export interface Prefs {
   chess3d: boolean
   /** tiro: primeira pessoa (3D) ou visto de cima (2D); null = automático (3D no computador, 2D em aparelho só de toque) */
   tiro3d: boolean | null
+  /** Xadrez de bruxo: visual realista ou 8 bits; null = automático (realista no computador, 8 bits em aparelho só de toque) */
+  bruxoReal: boolean | null
 }
 
 /** Valor salvo que não é uma rota conhecida (versão antiga, edição à mão) volta para o automático. */
@@ -140,6 +142,7 @@ const DEFAULT_PREFS: Prefs = {
   trucoGuide: true,
   chess3d: false,
   tiro3d: null,
+  bruxoReal: null,
   micNoiseSuppression: true,
   micGate: 0
 }
@@ -183,7 +186,7 @@ let cache: Prefs | undefined
 export function getPrefs(): Prefs {
   if (!cache) {
     const merged = migrateApproval(migrateAuto({ ...DEFAULT_PREFS, ...legacy(), ...loadJson<Partial<Prefs>>('prefs', {}) }))
-    cache = { ...merged, screenRoute: parseRoutePref(merged.screenRoute), tiro3d: parseTiro3d(merged.tiro3d) }
+    cache = { ...merged, screenRoute: parseRoutePref(merged.screenRoute), tiro3d: parseTiro3d(merged.tiro3d), bruxoReal: parseTiro3d(merged.bruxoReal) }
   }
   return cache
 }
@@ -192,6 +195,7 @@ export function setPrefs(patch: Partial<Prefs>): Prefs {
   cache = { ...getPrefs(), ...patch }
   cache.screenRoute = parseRoutePref(cache.screenRoute)
   cache.tiro3d = parseTiro3d(cache.tiro3d)
+  cache.bruxoReal = parseTiro3d(cache.bruxoReal)
   saveJson('prefs', cache)
   return cache
 }

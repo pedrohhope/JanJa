@@ -54,6 +54,8 @@ export function kf(u: number, keys: readonly (readonly [number, number])[]): num
 const HORSE = (t: PieceType) => t === 'n'
 /** dama, bispo e rei vestem manto até o chão: deslizam em vez de dar passos */
 const ROBED = (t: PieceType) => t === 'b' || t === 'q' || t === 'k'
+/** a dama flutua um pouco acima do chão (fantasma) */
+const GHOST = (t: PieceType) => t === 'q'
 
 function add(p: Pose, j: JointName, v: JointPose): void {
   const o = (p[j] ??= {})
@@ -64,6 +66,7 @@ function idle(i: PoseInput, p: Pose): void {
   const b = Math.sin(i.time * 2.1 + i.seed)
   const look = Math.sin(i.time * 0.43 + i.seed * 3.1)
   add(p, 'body', { py: 0.006 * b })
+  if (GHOST(i.type)) add(p, 'body', { py: 0.012 + 0.012 * Math.sin(i.time * 1.4 + i.seed), z: 0.03 * Math.sin(i.time * 0.9 + i.seed) })
   if (HORSE(i.type)) {
     add(p, 'head', { x: 0.06 * Math.sin(i.time * 1.7 + i.seed) })
     return
@@ -213,16 +216,20 @@ function attack(i: PoseInput, p: Pose): void {
       add(p, 'body', { x: kf(u, [[0, 0], [0.33, -0.18], [0.45, 0.18], [0.75, 0.12], [1, 0]]), py: kf(u, [[0, 0], [0.33, 0.04], [0.5, 0], [1, 0]]) })
       add(p, 'head', { x: kf(u, [[0, 0], [0.33, -0.3], [0.45, 0.1], [1, 0]]) })
       return
-    case 'feitico':
-      // levita girando com os braços abertos e solta o raio com as duas mãos
+    case 'danca':
+      // dança: duas voltas flutuando com as espadas abertas, cruza as duas no alto e corta em X
       add(p, 'body', {
-        y: kf(u, [[0, 0], [0.45, Math.PI * 2]]),
-        py: kf(u, [[0, 0], [0.3, 0.14], [0.5, 0.14], [0.62, 0.02], [1, 0]]),
-        x: kf(u, [[0, 0], [0.45, -0.1], [0.52, 0.2], [0.85, 0.15], [1, 0]])
+        y: kf(u, [[0, 0], [0.48, Math.PI * 4]]),
+        py: kf(u, [[0, 0], [0.2, 0.08], [0.5, 0.1], [0.62, 0.06], [0.72, 0], [1, 0]]),
+        x: kf(u, [[0, 0], [0.5, -0.08], [0.6, -0.2], [0.72, 0.32], [0.86, 0.25], [1, 0]])
       })
-      add(p, 'armR', { z: kf(u, [[0, 0], [0.3, -1.35], [0.45, -1.35], [0.52, -0.1], [1, 0]]), x: kf(u, [[0, 0], [0.45, 0], [0.52, -1.6], [0.85, -1.6], [1, 0]]) })
-      add(p, 'armL', { z: kf(u, [[0, 0], [0.3, 1.35], [0.45, 1.35], [0.52, 0.1], [1, 0]]), x: kf(u, [[0, 0], [0.45, 0], [0.52, -1.6], [0.85, -1.6], [1, 0]]) })
-      add(p, 'head', { x: kf(u, [[0, 0], [0.3, -0.35], [0.52, 0.1], [1, 0]]) })
+      for (const [arm, side] of [['armR', -1], ['armL', 1]] as const) {
+        add(p, arm, {
+          z: side * kf(u, [[0, 0], [0.15, 1.35], [0.48, 1.35], [0.6, 0.35], [0.72, -0.5], [0.86, -0.5], [1, 0]]),
+          x: kf(u, [[0, 0], [0.15, -0.2], [0.48, -0.2], [0.6, -2.7], [0.72, -1.3], [0.86, -1.3], [1, 0]])
+        })
+      }
+      add(p, 'head', { x: kf(u, [[0, 0], [0.48, -0.15], [0.6, -0.3], [0.72, 0.15], [1, 0]]) })
       return
     default:
       return

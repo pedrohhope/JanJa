@@ -50,7 +50,7 @@ export class Shatter {
    * @param push direção do golpe no chão (de quem bate para a vítima), normalizada
    * @param power 1 = golpe normal; o martelo e o salto batem mais forte
    */
-  constructor(fig: Figure, push: { x: number; z: number }, power: number, dustColor: string, flash: string) {
+  constructor(fig: Figure, push: { x: number; z: number }, power: number, dustColor: string, flash: string, glow = 1) {
     this.life = 2.6
     fig.root.updateMatrixWorld(true)
     const center = new Vector3()
@@ -122,6 +122,7 @@ export class Shatter {
     }
     // anel de impacto no chão
     this.ringMat = new MeshBasicMaterial({ color: flash, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false })
+    this.ringMat.color.multiplyScalar(glow)
     this.ring = new Mesh(new RingGeometry(0.8, 1, 32), this.ringMat)
     this.ring.rotation.x = -Math.PI / 2
     this.ring.position.set(center.x, 0.02, center.z)

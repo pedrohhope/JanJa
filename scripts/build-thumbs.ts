@@ -65,13 +65,13 @@ const FEN_FINAL = '2r2rk1/pp3ppp/2n1bn2/q2p4/3P4/2N1PN2/PPQ1BPPP/2R2RK1 w - - 4 
 /** Xadrez de bruxo: faz a captura e tira o print logo depois do golpe (a peça estourando) */
 const bruxoShot = (what: string, fen: string, move: string, after: number, dist: number): Frame => ({
   what: `Xadrez de bruxo: ${what}`,
-  url: `/dev/bruxo?bot=0&lado=w&min=10&fen=${encodeURIComponent(fen)}`,
+  url: `/dev/bruxo?bot=0&lado=w&min=10&visual=real&fen=${encodeURIComponent(fen)}`,
   run: async (page) => {
     await waitFor(page, `!!window.__bruxo3d && !!window.__bruxo`, 30_000)
     await sleep(2500)
     await ev(page, `window.__bruxo3d.zoom(${dist}); window.__bruxo.move('${move.slice(0, 2)}', '${move.slice(2, 4)}')`)
     await waitFor(page, `!!window.__bruxo3d.peek()`)
-    await page.waitForFunction(`(() => { const p = window.__bruxo3d.peek(); return !p || p.t >= p.hit + ${after} })()`, { timeout: 30_000, polling: 16 })
+    await page.waitForFunction(`(() => { const p = window.__bruxo3d.peek(); return !p || p.t >= p.hit + ${after} })()`, { timeout: 120_000, polling: 16 })
   }
 })
 

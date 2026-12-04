@@ -79,7 +79,7 @@ function fromFenAfter(fen: string, moves: string[]): string {
 
 describe('coreografia', () => {
   it('cada peça briga do seu jeito', () => {
-    expect(STYLE).toEqual({ p: 'espada', n: 'salto', b: 'raio', r: 'investida', q: 'feitico', k: 'martelo' })
+    expect(STYLE).toEqual({ p: 'espada', n: 'salto', b: 'raio', r: 'investida', q: 'danca', k: 'martelo' })
   })
 
   it('quem captura chega, bate e termina na casa de destino olhando para o outro lado', () => {
@@ -113,7 +113,7 @@ describe('coreografia', () => {
       // na hora do golpe, quem bate de perto já está perto (de longe: bispo e dama)
       const at = sample(mover, ch.hit!)
       const d = Math.hypot(at.x - posOf(to).x, at.z - posOf(to).z)
-      if (ch.style === 'raio' || ch.style === 'feitico') expect(ch.shot).not.toBeNull()
+      if (ch.style === 'raio') expect(ch.shot).not.toBeNull()
       else expect(d, `${ch.style} longe demais`).toBeLessThan(0.8)
       expect(ch.end).toBeLessThan(5)
     }

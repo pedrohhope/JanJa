@@ -44,13 +44,13 @@ const FILES = 'abcdefgh'
 /** casas: marfim (bordo) e nogueira */
 const MAPLE = { dark: '#B48A5A', light: '#E6CFA6' }
 const WALNUT = { dark: '#3E2415', light: '#7A4C2E' }
-const FRAME = { dark: '#2A170D', light: '#5A341E' }
-const TABLE = { dark: '#140D09', light: '#2C1C13' }
+export const FRAME = { dark: '#2A170D', light: '#5A341E' }
+export const TABLE = { dark: '#140D09', light: '#2C1C13' }
 /** lado da moldura (casas) */
-const FRAME_SIZE = 9.4
+export const FRAME_SIZE = 9.4
 
 /** canvas pintado com veio → textura */
-function woodTexture(w: number, h: number, paint: (img: ImageData) => void): CanvasTexture {
+export function woodTexture(w: number, h: number, paint: (img: ImageData) => void): CanvasTexture {
   const cv = document.createElement('canvas')
   cv.width = w
   cv.height = h
@@ -79,7 +79,7 @@ function boardTexture(): CanvasTexture {
 }
 
 /** tampo da moldura: nogueira escura com filete claro e as letras e números gravados */
-function frameTexture(): CanvasTexture {
+export function frameTexture(): CanvasTexture {
   const N = 1024
   const tex = woodTexture(N, N, (img) => paintGrain(img.data, N, 0, 0, N, N, FRAME.dark, FRAME.light, { seed: 99, rings: 3, wobble: 30 }))
   const ctx = (tex.image as HTMLCanvasElement).getContext('2d')!

@@ -109,11 +109,102 @@ const v3 = (s: string, y = 0) => {
   return new Vector3(p.x, y, p.z)
 }
 
+/** O visual do tabuleiro e dos bonecos. O motor (coreografia, câmera, clique, cacos) é o mesmo nos dois. */
+export interface BruxoLook {
+  kit: Kit
+  /** quanto a magia, as faíscas e o anel do golpe acendem (o realista tem bloom: acima de 1 brilha) */
+  glow: number
+  /** céu, luzes, tabuleiro e mesa */
+  build(scene: Scene, renderer: WebGLRenderer): void
+  /** desenha o quadro (o realista passa pelo pós-processamento); sem isto, `renderer.render` */
+  render?(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera): void
+  /** tamanho da imagem em pixels de verdade */
+  resize?(w: number, h: number): void
+  dispose(): void
+}
+
+/** O visual 8 bits: pedra pintada de sombreado chapado, casas em bloquinho, letras em pixel. */
+export function pixelLook(): BruxoLook {
+  const kit = new Kit()
+  return {
+    kit,
+    glow: 1,
+    build(s) {
+      s.background = new Color(BG)
+      s.fog = new Fog(BG, 16, 34)
+      s.add(new HemisphereLight('#FFE8C8', '#2A1E18', 1.1))
+      s.add(new AmbientLight(LAMP, 0.18))
+      // abajur: luz quente de cima, de lado, com sombra
+      const key = new DirectionalLight('#FFEBC8', 2.4)
+      key.position.set(-4, 11, 5)
+      key.castShadow = true
+      key.shadow.mapSize.set(2048, 2048)
+      const sc = key.shadow.camera
+      sc.left = -6.5
+      sc.right = 6.5
+      sc.top = 6.5
+      sc.bottom = -6.5
+      sc.near = 2
+      sc.far = 26
+      key.shadow.bias = -0.0004
+      key.shadow.normalBias = 0.02
+      s.add(key)
+      // contraluz fria: contorna os bonecos
+      const rim = new DirectionalLight('#9DB4FF', 0.7)
+      rim.position.set(5, 4, -7)
+      s.add(rim)
+
+      const g = new Group()
+      const tile = new BoxGeometry(0.97, 0.14, 0.97)
+      const light = new MeshStandardMaterial({ color: LIGHT_SQ, roughness: 0.85, flatShading: true })
+      const dark = new MeshStandardMaterial({ color: DARK_SQ, roughness: 0.85, flatShading: true })
+      for (let f = 0; f < 8; f++)
+        for (let r = 0; r < 8; r++) {
+          const m = new Mesh(tile, (f + r) % 2 === 1 ? light : dark)
+          // pedras levemente desniveladas: parece tabuleiro de pedra de verdade
+          m.position.set(f - 3.5, -0.07 - ((f * 7 + r * 3) % 5) * 0.003, 3.5 - r)
+          m.receiveShadow = true
+          g.add(m)
+        }
+      const grout = new Mesh(new BoxGeometry(8.04, 0.12, 8.04), new MeshStandardMaterial({ color: '#2B211B', roughness: 1 }))
+      grout.position.y = -0.09
+      grout.receiveShadow = true
+      const frame = new Mesh(new BoxGeometry(9.3, 0.3, 9.3), new MeshStandardMaterial({ color: WOOD, roughness: 0.7, flatShading: true }))
+      frame.position.y = -0.2
+      frame.receiveShadow = true
+      const base = new Mesh(new BoxGeometry(9.8, 0.3, 9.8), new MeshStandardMaterial({ color: WOOD_DARK, roughness: 0.8, flatShading: true }))
+      base.position.y = -0.45
+      base.receiveShadow = true
+      // mesa embaixo (recebe a sombra do tabuleiro)
+      const table = new Mesh(new CylinderGeometry(15, 15, 0.2, 40), new MeshStandardMaterial({ color: '#2A201A', roughness: 1 }))
+      table.position.y = -0.7
+      table.receiveShadow = true
+      g.add(grout, frame, base, table)
+      const label = (text: string, x: number, z: number, rot: number) => {
+        const m = new Mesh(new PlaneGeometry(0.42, 0.42), new MeshBasicMaterial({ map: textTexture(text, PAPER), transparent: true, depthWrite: false }))
+        m.rotation.set(-Math.PI / 2, 0, rot)
+        m.position.set(x, -0.045, z)
+        g.add(m)
+      }
+      for (let i = 0; i < 8; i++) {
+        label(FILES[i], i - 3.5, 4.33, 0)
+        label(FILES[i], i - 3.5, -4.33, Math.PI)
+        label(String(i + 1), -4.33, 3.5 - i, 0)
+        label(String(i + 1), 4.33, 3.5 - i, Math.PI)
+      }
+      s.add(g)
+    },
+    dispose() {
+      kit.dispose()
+    }
+  }
+}
+
 export class BruxoEngine {
   private renderer: WebGLRenderer
   private scene = new Scene()
   private camera = new PerspectiveCamera(36, 1, 0.1, 100)
-  private kit = new Kit()
+  private kit: Kit
   private figsGroup = new Group()
   private fxGroup = new Group()
   private marks = new Group()
@@ -129,8 +220,6 @@ export class BruxoEngine {
   private sparkGeo = new OctahedronGeometry(1)
   private sparkMats = { w: new MeshBasicMaterial({ color: '#FFE6A0', toneMapped: false, transparent: true }), b: new MeshBasicMaterial({ color: '#FF9A7E', toneMapped: false, transparent: true }) }
   private orb: Mesh
-  private bolt: Mesh[] = []
-  private boltMat = new MeshBasicMaterial({ color: '#FFF4D8', toneMapped: false, transparent: true })
   private flash = new PointLight(LAMP, 0, 4, 1.6)
   private flashT = 0
   private shake = 0
@@ -156,7 +245,11 @@ export class BruxoEngine {
   private markGeo = { dot: new RingGeometry(0.1, 0.17, 20), ring: new RingGeometry(0.38, 0.46, 32) }
   private markMat = { dot: new MeshBasicMaterial({ color: LAMP, transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false }), ring: new MeshBasicMaterial({ color: CORAL, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false }) }
 
-  constructor(host: HTMLElement) {
+  constructor(
+    host: HTMLElement,
+    private look: BruxoLook = pixelLook()
+  ) {
+    this.kit = look.kit
     this.renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
     this.renderer.outputColorSpace = SRGBColorSpace
     this.renderer.toneMapping = ACESFilmicToneMapping
@@ -166,7 +259,7 @@ export class BruxoEngine {
     const cv = this.renderer.domElement
     cv.className = 'chess3d-canvas smooth'
     host.appendChild(cv)
-    this.buildWorld()
+    look.build(this.scene, this.renderer)
 
     const plane = (color: string, opacity: number, y: number) => {
       const m = new Mesh(new PlaneGeometry(0.98, 0.98), new MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, toneMapped: false }))
@@ -185,13 +278,6 @@ export class BruxoEngine {
 
     this.orb = new Mesh(new IcosahedronGeometry(0.075, 1), new MeshBasicMaterial({ color: '#FFF1C4', toneMapped: false }))
     this.orb.visible = false
-    const boltGeo = new BoxGeometry(1, 1, 1)
-    for (let i = 0; i < 9; i++) {
-      const m = new Mesh(boltGeo, this.boltMat)
-      m.visible = false
-      this.bolt.push(m)
-      this.fxGroup.add(m)
-    }
     this.fxGroup.add(this.orb, this.flash)
     this.scene.add(this.figsGroup, this.fxGroup, this.marks)
 
@@ -210,75 +296,12 @@ export class BruxoEngine {
     cv.addEventListener('pointercancel', this.onCancel)
     cv.addEventListener('wheel', this.onWheel, { passive: false })
     cv.addEventListener('contextmenu', (e) => e.preventDefault())
+    // no realista a magia passa de 1 e o bloom faz brilhar
+    for (const m of [this.orb.material as MeshBasicMaterial, this.sparkMats.w, this.sparkMats.b]) m.color.multiplyScalar(look.glow)
     this.raf = requestAnimationFrame(this.frame)
   }
 
-  private buildWorld(): void {
-    const s = this.scene
-    s.background = new Color(BG)
-    s.fog = new Fog(BG, 16, 34)
-    s.add(new HemisphereLight('#FFE8C8', '#2A1E18', 1.1))
-    s.add(new AmbientLight(LAMP, 0.18))
-    // abajur: luz quente de cima, de lado, com sombra
-    const key = new DirectionalLight('#FFEBC8', 2.4)
-    key.position.set(-4, 11, 5)
-    key.castShadow = true
-    key.shadow.mapSize.set(2048, 2048)
-    const sc = key.shadow.camera
-    sc.left = -6.5
-    sc.right = 6.5
-    sc.top = 6.5
-    sc.bottom = -6.5
-    sc.near = 2
-    sc.far = 26
-    key.shadow.bias = -0.0004
-    key.shadow.normalBias = 0.02
-    s.add(key)
-    // contraluz fria: contorna os bonecos
-    const rim = new DirectionalLight('#9DB4FF', 0.7)
-    rim.position.set(5, 4, -7)
-    s.add(rim)
 
-    const g = new Group()
-    const tile = new BoxGeometry(0.97, 0.14, 0.97)
-    const light = new MeshStandardMaterial({ color: LIGHT_SQ, roughness: 0.85, flatShading: true })
-    const dark = new MeshStandardMaterial({ color: DARK_SQ, roughness: 0.85, flatShading: true })
-    for (let f = 0; f < 8; f++)
-      for (let r = 0; r < 8; r++) {
-        const m = new Mesh(tile, (f + r) % 2 === 1 ? light : dark)
-        // pedras levemente desniveladas: parece tabuleiro de pedra de verdade
-        m.position.set(f - 3.5, -0.07 - ((f * 7 + r * 3) % 5) * 0.003, 3.5 - r)
-        m.receiveShadow = true
-        g.add(m)
-      }
-    const grout = new Mesh(new BoxGeometry(8.04, 0.12, 8.04), new MeshStandardMaterial({ color: '#2B211B', roughness: 1 }))
-    grout.position.y = -0.09
-    grout.receiveShadow = true
-    const frame = new Mesh(new BoxGeometry(9.3, 0.3, 9.3), new MeshStandardMaterial({ color: WOOD, roughness: 0.7, flatShading: true }))
-    frame.position.y = -0.2
-    frame.receiveShadow = true
-    const base = new Mesh(new BoxGeometry(9.8, 0.3, 9.8), new MeshStandardMaterial({ color: WOOD_DARK, roughness: 0.8, flatShading: true }))
-    base.position.y = -0.45
-    base.receiveShadow = true
-    // mesa embaixo (recebe a sombra do tabuleiro)
-    const table = new Mesh(new CylinderGeometry(15, 15, 0.2, 40), new MeshStandardMaterial({ color: '#2A201A', roughness: 1 }))
-    table.position.y = -0.7
-    table.receiveShadow = true
-    g.add(grout, frame, base, table)
-    const label = (text: string, x: number, z: number, rot: number) => {
-      const m = new Mesh(new PlaneGeometry(0.42, 0.42), new MeshBasicMaterial({ map: textTexture(text, PAPER), transparent: true, depthWrite: false }))
-      m.rotation.set(-Math.PI / 2, 0, rot)
-      m.position.set(x, -0.045, z)
-      g.add(m)
-    }
-    for (let i = 0; i < 8; i++) {
-      label(FILES[i], i - 3.5, 4.33, 0)
-      label(FILES[i], i - 3.5, -4.33, Math.PI)
-      label(String(i + 1), -4.33, 3.5 - i, 0)
-      label(String(i + 1), 4.33, 3.5 - i, Math.PI)
-    }
-    s.add(g)
-  }
 
   // ---------- peças ----------
   private makeFig(piece: string, sq: string): Figure {
@@ -394,7 +417,6 @@ export class BruxoEngine {
     while (s.cue < s.ch.cues.length) this.fire(s, s.ch.cues[s.cue++].kind, true)
     this.show = null
     this.orb.visible = false
-    for (const b of this.bolt) b.visible = false
     if (s.promoted) s.promoted.root.scale.setScalar(1)
     // o tabuleiro em que esta animação termina (o novo, se outro lance chegou no meio, anima depois)
     const board = this.prevBoard ?? this.props?.board
@@ -422,14 +444,14 @@ export class BruxoEngine {
         dz = at.z - p.z
       }
       const l = Math.hypot(dx, dz) || 1
-      const power = s.ch.style === 'martelo' ? 1.35 : s.ch.style === 'salto' ? 1.25 : s.ch.style === 'investida' ? 1.2 : 1
+      const power = s.ch.style === 'martelo' ? 1.35 : s.ch.style === 'salto' ? 1.25 : s.ch.style === 'investida' || s.ch.style === 'danca' ? 1.2 : 1
       if (!silent) {
-        const sh = new Shatter(v, { x: dx / l, z: dz / l }, power, colorOf(v.piece) === 'w' ? '#E8DCC6' : '#6B5A4E', colorOf(mover.piece) === 'w' ? LAMP : CORAL)
+        const sh = new Shatter(v, { x: dx / l, z: dz / l }, power, colorOf(v.piece) === 'w' ? '#E8DCC6' : '#6B5A4E', colorOf(mover.piece) === 'w' ? LAMP : CORAL, this.look.glow)
         this.scene.add(sh.group)
         this.shatters.push(sh)
         s.freeze = 0.075
         this.shake = 0.32 * power
-        this.flash.color.set(s.ch.style === 'raio' || s.ch.style === 'feitico' ? (colorOf(mover.piece) === 'w' ? '#FFE6A0' : '#FF9A7E') : LAMP)
+        this.flash.color.set(s.ch.style === 'raio' ? (colorOf(mover.piece) === 'w' ? '#FFE6A0' : '#FF9A7E') : LAMP)
         this.flash.position.set(at.x, 0.6, at.z)
         this.flashT = 1
         this.burst(at.x, 0.5, at.z, colorOf(mover.piece) as Side, 10, 1.6)
@@ -505,7 +527,7 @@ export class BruxoEngine {
         const type = typeOf(f.piece)
         applyPose(f, poseOf({ type, act: sm.act, u: sm.u, travel: sm.travel, time: this.clock, seed: this.seeds.get(f) ?? 0, style: s.ch.style ?? STYLE[type], mood: 'calm' }))
         // a magia junta na ponta do cajado antes de sair
-        if (f.tip && a.role === 'mover' && sm.act === 'attack' && (s.ch.style === 'raio' || s.ch.style === 'feitico')) {
+        if (f.tip && a.role === 'mover' && sm.act === 'attack' && s.ch.style === 'raio') {
           const g = Math.sin(Math.PI * Math.min(1, sm.u / 0.5))
           f.tip.scale.setScalar(1 + 1.3 * g)
         } else if (f.tip) f.tip.scale.setScalar(1)
@@ -600,47 +622,20 @@ export class BruxoEngine {
     const sh = s.ch.shot
     const vAt = s.ch.victimAt
     const on = !!sh && !!vAt && !!s.shotFrom && s.t >= sh.t0 && s.t <= sh.t1
-    this.orb.visible = on && sh!.kind === 'orb'
-    for (const b of this.bolt) b.visible = on && sh!.kind === 'bolt'
+    this.orb.visible = on
     if (!on || !sh || !vAt || !s.shotFrom) return
     const to = new Vector3(vAt.x, 0.45, vAt.z)
     const from = s.shotFrom
-    if (sh.kind === 'orb') {
-      const u = Math.min(1, (s.t - sh.t0) / Math.max(0.01, sh.t1 - sh.t0))
-      this.orb.position.lerpVectors(from, to, u)
-      this.orb.position.y += Math.sin(Math.PI * u) * 0.25
-      this.orb.scale.setScalar(1 + Math.sin(s.t * 40) * 0.15)
-      this.flash.position.copy(this.orb.position)
-      this.flashT = Math.max(this.flashT, 0.45)
-      if (Math.random() < 0.6) {
-        const side = colorOf(s.plan.mover.piece) as Side
-        this.burst(this.orb.position.x, this.orb.position.y - 0.1, this.orb.position.z, side, 1, 0.3)
-      }
-      return
+    const u = Math.min(1, (s.t - sh.t0) / Math.max(0.01, sh.t1 - sh.t0))
+    this.orb.position.lerpVectors(from, to, u)
+    this.orb.position.y += Math.sin(Math.PI * u) * 0.25
+    this.orb.scale.setScalar(1 + Math.sin(s.t * 40) * 0.15)
+    this.flash.position.copy(this.orb.position)
+    this.flashT = Math.max(this.flashT, 0.45)
+    if (Math.random() < 0.6) {
+      const side = colorOf(s.plan.mover.piece) as Side
+      this.burst(this.orb.position.x, this.orb.position.y - 0.1, this.orb.position.z, side, 1, 0.3)
     }
-    // raio: linha quebrada que muda a cada quadro, da varinha até a vítima
-    const n = this.bolt.length
-    const pts: Vector3[] = [from.clone()]
-    for (let i = 1; i < n; i++) {
-      const p = new Vector3().lerpVectors(from, to, i / n)
-      p.x += (Math.random() - 0.5) * 0.22
-      p.y += (Math.random() - 0.5) * 0.22
-      p.z += (Math.random() - 0.5) * 0.22
-      pts.push(p)
-    }
-    pts.push(to)
-    const fade = Math.max(0, 1 - (s.t - sh.t0) / (sh.t1 - sh.t0))
-    this.boltMat.opacity = 0.4 + 0.6 * fade
-    for (let i = 0; i < n; i++) {
-      const a = pts[i]
-      const b = pts[i + 1]
-      const m = this.bolt[i]
-      m.position.lerpVectors(a, b, 0.5)
-      m.lookAt(b)
-      m.scale.set(0.035, 0.035, a.distanceTo(b) + 0.02)
-    }
-    this.flash.position.copy(to)
-    this.flashT = Math.max(this.flashT, 0.6 * fade)
   }
 
   // ---------- entrada ----------
@@ -719,7 +714,10 @@ export class BruxoEngine {
     this.w = Math.max(1, w)
     this.h = Math.max(1, h)
     const r = Math.min(2, window.devicePixelRatio || 1)
-    this.renderer.setSize(Math.max(1, Math.round(this.w * r)), Math.max(1, Math.round(this.h * r)), false)
+    const pw = Math.max(1, Math.round(this.w * r))
+    const ph = Math.max(1, Math.round(this.h * r))
+    this.renderer.setSize(pw, ph, false)
+    this.look.resize?.(pw, ph)
     this.camera.aspect = this.w / this.h
     this.camera.updateProjectionMatrix()
   }
@@ -740,9 +738,10 @@ export class BruxoEngine {
     const k = this.shake * this.shake * 0.12
     this.camera.position.set(fx + Math.sin(this.yaw) * cp * d + (Math.random() - 0.5) * k, Math.sin(this.pitch) * d + (Math.random() - 0.5) * k, fz + Math.cos(this.yaw) * cp * d)
     // olha um pouco além do meio e um pouco para o lado de onde a câmera está: o tabuleiro fica centrado
-    const side = -(this.yaw - this.baseYaw + CAM.side) * 2.2
+    const side = -CAM.side * 2.2
     this.camera.lookAt(fx - Math.sin(this.yaw) * 0.8 + Math.cos(this.yaw) * side, -0.2, fz - Math.cos(this.yaw) * 0.8 - Math.sin(this.yaw) * side)
-    this.renderer.render(this.scene, this.camera)
+    if (this.look.render) this.look.render(this.renderer, this.scene, this.camera)
+    else this.renderer.render(this.scene, this.camera)
   }
 
   /** onde a casa aparece na tela (px da página); para testes no laboratório */
@@ -762,10 +761,11 @@ export class BruxoEngine {
     return this.show ? { t: this.show.t, hit: this.show.ch.hit, end: this.show.ch.end } : null
   }
 
-  /** aproxima a câmera (laboratório e prints) */
-  zoom(dist: number, pitch?: number): void {
+  /** aproxima a câmera e, se quiser, gira em volta (laboratório e prints) */
+  zoom(dist: number, pitch?: number, turn?: number): void {
     this.dist = dist
     if (pitch !== undefined) this.pitch = pitch
+    if (turn !== undefined) this.yaw = this.baseYaw + turn
   }
 
   dispose(): void {
@@ -782,13 +782,11 @@ export class BruxoEngine {
     this.marks.clear()
     this.fxGroup.clear()
     disposeTree(this.scene)
-    this.kit.dispose()
+    this.look.dispose()
     this.sparkGeo.dispose()
     for (const m of Object.values(this.sparkMats)) m.dispose()
     for (const g of Object.values(this.markGeo)) g.dispose()
     for (const m of Object.values(this.markMat)) m.dispose()
-    this.boltMat.dispose()
-    this.bolt[0]?.geometry.dispose()
     this.orb.geometry.dispose()
     ;(this.orb.material as MeshBasicMaterial).dispose()
     this.flash.dispose()
